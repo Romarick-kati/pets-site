@@ -1,0 +1,13 @@
+import { uploadsStatic } from './uploads.js';
+import express from 'express'; import cors from 'cors'; import helmet from 'helmet'; import session from 'express-session'; import connectPgSimple from 'connect-pg-simple'; import pg from 'pg'; import rateLimit from 'express-rate-limit'; import cookieParser from 'cookie-parser'; import routes from './routes.js';
+const app=express();
+const PgSession=connectPgSimple(session);
+const pgPool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+app.set('trust proxy',1); app.use(helmet({crossOriginResourcePolicy:{policy:'cross-origin'}})); const allowedOrigins = new Set([process.env.CLIENT_URL, ...(process.env.ALLOWED_ORIGINS || '').split(',')].filter(Boolean).map(x => x.trim().replace(/\/$/, '')));
+app.use(cors({origin:(origin,cb)=>{if(!origin || allowedOrigins.has(origin.replace(/\/$/, ''))) return cb(null,true); return cb(new Error('Origin is not allowed by CORS'));},credentials:true})); app.use('/uploads',uploadsStatic); app.use(express.json({limit:'1mb'})); app.use(cookieParser());
+app.use(session({store:new PgSession({pool:pgPool,tableName:'user_sessions',createTableIfMissing:true}),name:'pet.sid',secret:process.env.SESSION_SECRET||'development-only-secret-change-this-before-deploy',resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:process.env.NODE_ENV==='production'?'none':'lax',secure:process.env.NODE_ENV==='production',maxAge:1000*60*60*24*7}}));
+app.use((req,res,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(req.method)&&req.headers.origin){const allowed=new Set([process.env.CLIENT_URL, ...(process.env.ALLOWED_ORIGINS || '').split(',')].filter(Boolean).map(x=>x.trim().replace(/\/$/,'')));if(!allowed.has(req.headers.origin.replace(/\/$/,'')))return res.status(403).json({error:'Request origin is not allowed.'});}next();});
+app.use(['/api/v1/auth/login','/api/v1/auth/register','/api/v1/auth/google'],rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false})); app.use('/api/v1',rateLimit({windowMs:15*60*1000,limit:300,standardHeaders:true,legacyHeaders:false}),routes);
+app.use((req,res)=>res.status(404).json({error:'Route not found.'}));
+app.use((err,_req,res,_next)=>{console.error(err);res.status(500).json({error:process.env.NODE_ENV==='production'?'An unexpected server error occurred.':err.message||'Internal server error.'});});
+export default app;

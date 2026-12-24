@@ -1,0 +1,397 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+  STAFF
+  SUPPLIER
+
+  @@map("user_role")
+}
+
+enum UserStatus {
+  ACTIVE
+  PENDING
+  SUSPENDED
+
+  @@map("user_status")
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING
+  PUBLISHED
+  ARCHIVED
+  REJECTED
+
+  @@map("listing_status")
+}
+
+enum EnquiryStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+  SPAM
+
+  @@map("enquiry_status")
+}
+
+enum SupplierStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+
+  @@map("supplier_status")
+}
+
+model User {
+  loginEvents LoginEvent[]
+  orders    Order[]
+  reviews   Review[]
+  id           String       @id @default(uuid()) @db.Uuid
+  email        String       @unique @db.VarChar(320)
+  passwordHash String       @map("password_hash")
+  firstName    String       @default("") @map("first_name")
+  lastName     String       @default("") @map("last_name")
+  phone        String?
+  role         Role         @default(CUSTOMER)
+  status       UserStatus   @default(ACTIVE)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+  supplier     Supplier?
+  favourites   Favourite[]
+  enquiries    Enquiry[]    @relation("CustomerEnquiries")
+  authoredPosts BlogPost[]
+  auditLogs    AuditLog[]
+  profile      CustomerProfile?
+
+  @@index([role, status])
+  @@map("users")
+}
+
+model CustomerProfile {
+  userId          String   @id @db.Uuid @map("user_id")
+  preferences     Json?
+  marketingConsent Boolean @default(false) @map("marketing_consent")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("customer_profiles")
+}
+
+model Supplier {
+  id                 String         @id @default(uuid()) @db.Uuid
+  userId             String         @unique @db.Uuid @map("user_id")
+  displayName        String         @map("display_name")
+  description        String         @default("")
+  approvalStatus     SupplierStatus @default(PENDING) @map("approval_status")
+  publicContactFields Json?         @map("public_contact_fields")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  user               User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listings           Listing[]
+
+  @@map("suppliers")
+}
+
+model Category {
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String        @unique
+  slug        String        @unique
+  description String        @default("")
+  sortOrder   Int           @default(0) @map("sort_order")
+  active      Boolean       @default(true)
+  listings    Listing[]
+  breeds      BreedOrType[]
+
+  @@map("categories")
+}
+
+model BreedOrType {
+  id          String   @id @default(uuid()) @db.Uuid
+  categoryId  String   @db.Uuid @map("category_id")
+  name        String
+  slug        String   @unique
+  description String   @default("")
+  attributes  Json?
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  listings    Listing[]
+
+  @@unique([categoryId, name])
+  @@map("breeds_or_types")
+}
+
+model Listing {
+  orders    Order[]
+  reviews   Review[]
+  id            String        @id @default(uuid()) @db.Uuid
+  supplierId    String?       @db.Uuid @map("supplier_id")
+  categoryId    String        @db.Uuid @map("category_id")
+  breedOrTypeId String?       @db.Uuid @map("breed_or_type_id")
+  slug          String        @unique
+  title         String
+  description   String        @db.Text
+  status        ListingStatus @default(DRAFT)
+  price         Decimal?      @db.Decimal(10, 2)
+  currency      String        @default("GBP") @db.VarChar(3)
+  locationPublic String?      @map("location_public")
+  country        String       @default("GB") @db.VarChar(2)
+  attributes    Json?
+  isDemo        Boolean       @default(false) @map("is_demo")
+  publishedAt   DateTime?     @map("published_at")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  category      Category      @relation(fields: [categoryId], references: [id])
+  breedOrType   BreedOrType?  @relation(fields: [breedOrTypeId], references: [id])
+  supplier      Supplier?     @relation(fields: [supplierId], references: [id])
+  media         ListingMedia[]
+  favourites    Favourite[]
+  enquiries     Enquiry[]
+
+  @@index([status, publishedAt])
+  @@index([categoryId, status])
+  @@index([createdAt])
+  @@map("listings")
+}
+
+model ListingMedia {
+  id        String  @id @default(uuid()) @db.Uuid
+  listingId String  @db.Uuid @map("listing_id")
+  storageKey String @map("storage_key")
+  mediaType String  @default("image") @map("media_type")
+  altText   String  @default("") @map("alt_text")
+  sortOrder Int     @default(0) @map("sort_order")
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, sortOrder])
+  @@map("listing_media")
+}
+
+model Favourite {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid @map("user_id")
+  listingId String   @db.Uuid @map("listing_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+  @@map("favourites")
+}
+
+model Enquiry {
+  id            String        @id @default(uuid()) @db.Uuid
+  listingId     String?       @db.Uuid @map("listing_id")
+  customerUserId String?      @db.Uuid @map("customer_user_id")
+  name          String
+  email         String
+  phone         String?
+  message       String        @db.Text
+  consent       Boolean       @default(false)
+  attribution   Json?
+  status        EnquiryStatus @default(NEW)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  listing       Listing?      @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  customer      User?         @relation("CustomerEnquiries", fields: [customerUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("enquiries")
+}
+
+model Page {
+  id             String        @id @default(uuid()) @db.Uuid
+  title          String
+  slug           String        @unique
+  body           Json
+  status         ListingStatus @default(DRAFT)
+  seoTitle       String?       @map("seo_title")
+  seoDescription String?       @map("seo_description")
+  publishedAt    DateTime?     @map("published_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  @@map("pages")
+}
+
+model BlogPost {
+  id          String        @id @default(uuid()) @db.Uuid
+  authorId    String?       @db.Uuid @map("author_id")
+  title       String
+  slug        String        @unique
+  excerpt     String        @default("")
+  body        String        @db.Text
+  status      ListingStatus @default(DRAFT)
+  publishedAt DateTime?     @map("published_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  author      User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@map("blog_posts")
+}
+
+model Testimonial {
+  id                 String        @id @default(uuid()) @db.Uuid
+  displayName        String        @map("display_name")
+  quote              String        @db.Text
+  permissionConfirmed Boolean     @default(false) @map("permission_confirmed")
+  status             ListingStatus @default(DRAFT)
+  createdAt          DateTime      @default(now()) @map("created_at")
+
+  @@map("testimonials")
+}
+
+model Faq {
+  id        String  @id @default(uuid()) @db.Uuid
+  question  String
+  answer    String  @db.Text
+  category  String  @default("General")
+  sortOrder Int     @default(0) @map("sort_order")
+  active    Boolean @default(true)
+
+  @@map("faqs")
+}
+
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("site_settings")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String?  @db.Uuid @map("actor_user_id")
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id")
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+  actor       User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model NewsletterSubscriber {
+  id              String   @id @default(uuid()) @db.Uuid
+  email           String   @unique
+  consentAt       DateTime @map("consent_at")
+  status          String   @default("ACTIVE")
+  unsubscribeToken String  @unique @default(uuid()) @map("unsubscribe_token")
+
+  @@map("newsletter_subscribers")
+}
+
+model QuizQuestion {
+  id        String  @id @default(uuid()) @db.Uuid
+  question  String
+  type      String
+  options   Json
+  sortOrder Int     @default(0) @map("sort_order")
+  active    Boolean @default(true)
+
+  @@map("quiz_questions")
+}
+
+model QuizSubmission {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid @map("user_id")
+  answers   Json
+  consent   Boolean
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("quiz_submissions")
+}
+
+model Order {
+  id          String    @id @default(uuid()) @db.Uuid
+  reference   String    @unique
+  userId      String    @db.Uuid @map("user_id")
+  listingId   String    @db.Uuid @map("listing_id")
+  plan        String    @default("deposit") @db.VarChar(10)
+  method      String    @db.VarChar(10)
+  amountPence Int       @map("amount_pence")
+  currency    String    @default("GBP") @db.VarChar(3)
+  btcAmount   String?   @map("btc_amount")
+  status      String    @default("PENDING") @db.VarChar(12)
+  demo        Boolean   @default(true)
+  billing     Json      @default("{}")
+  attribution Json?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  paidAt      DateTime? @map("paid_at")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing     Listing   @relation(fields: [listingId], references: [id], onDelete: Restrict)
+
+  @@map("orders")
+}
+
+model Review {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid @map("user_id")
+  listingId String   @db.Uuid @map("listing_id")
+  rating    Int
+  comment   String   @default("")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+  @@map("reviews")
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  type      String    @db.VarChar(24)
+  title     String
+  body      String    @default("")
+  link      String?
+  meta      Json?
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([readAt])
+  @@map("notifications")
+}
+
+model LoginEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid @map("user_id")
+  email     String
+  success   Boolean
+  method    String   @default("password") @db.VarChar(16)
+  ip        String?
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([email, createdAt])
+  @@map("login_events")
+}
+
+model AnalyticsEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  type        String   @db.VarChar(12)
+  path        String
+  listingSlug String?  @map("listing_slug")
+  label       String?
+  referrer    String?
+  visitor     String   @db.VarChar(24)
+  utmSource   String?  @map("utm_source") @db.VarChar(80)
+  utmMedium   String?  @map("utm_medium") @db.VarChar(80)
+  utmCampaign String?  @map("utm_campaign") @db.VarChar(120)
+  device      String   @db.VarChar(10)
+  browser     String   @db.VarChar(16)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@map("analytics_events")
+}

@@ -1,0 +1,14 @@
+[build]
+  command = "npm install --no-package-lock --no-audit --no-fund && npm run build --workspace client"
+  publish = "client/dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "20"
+  VITE_API_URL = "/api/v1"
+
+# API requests are routed by the function's path config in api.mjs.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

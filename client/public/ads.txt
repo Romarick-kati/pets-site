@@ -1,0 +1,2 @@
+# Google AdSense authorization file. Replace the placeholder after AdSense approval.
+# Required format: google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
