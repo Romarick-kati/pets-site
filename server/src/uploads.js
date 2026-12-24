@@ -7,7 +7,7 @@ import express from 'express';
 import multer from 'multer';
 import { prisma } from './db.js';
 
-export const UPLOAD_DIR = fileURLToPath(new URL('../uploads/', import.meta.url));
+export const UPLOAD_DIR = (process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME) ? '/tmp/uploads' : fileURLToPath(new URL('../uploads/', import.meta.url));
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 export const uploadsStatic = express.static(UPLOAD_DIR, {
