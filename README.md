@@ -237,3 +237,20 @@ After setting the variables, deploy and run the Prisma production migrations aga
 ### Theme and language preferences
 
 Light mode is the default. The header includes a theme toggle and English/French selector; preferences are stored in the visitor's browser. The translation service translates the complete rendered page rather than only the navigation labels.
+
+
+## Redeploying this update (do these in order)
+
+1. **Update the database first** (new tables for ads, photos stored in the database, profile photos): from the project root run `npm install` then `npm run db:deploy --workspace server` with your real `DATABASE_URL` in `.env`. Without this step the Ads page and photo uploads will show errors.
+2. Put the lines from `env-additions.txt` into your `.env` (and in Netlify/Render environment settings), then run `npm run db:seed --workspace server` once to create the admin account.
+3. Redeploy. Sign in at `/login` or `/admin/login`: admins now land on the dashboard. The first sign-in with the temporary password asks you to choose a new one.
+
+## Ads (Admin > Ads)
+
+Create image, video or text ads, choose where each shows, add a link, schedule dates and a priority, pause or resume, and watch views, clicks and click rate. Places: home page (under the trust bar and between sections), above the pets list, on every pet page, in the journal, and at the bottom of every public page. A place with no ad of yours falls back to Google AdSense if configured, otherwise it is hidden, so there is never a blank gap. Videos: paste a YouTube/Vimeo link, or upload a clip up to 4 MB.
+
+## Photos and uploads
+
+Photos are saved to Supabase Storage when it is configured and its public links work; otherwise they are saved safely in the database, so an upload can never be "saved but invisible". Generated images (when no photo is chosen) are drawn on demand and need no storage. `npm test --workspace server` runs 115 checks.
+
+Known, accepted advisory: the Prisma command-line tool (dev time only) pulls in an `effect` package flagged by `npm audit`; fixing it needs Prisma 7, a major upgrade.

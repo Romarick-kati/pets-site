@@ -2,8 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { API, mediaUrl, money, request } from '../lib/api';
 import ListingForm from './AdminListingForm';
+import AdsPage from './AdminAds';
 import { adsOn, getPixelId } from '../lib/meta';
 import { applySettings, useSettings } from '../lib/settings';
+import Avatar from '../components/Avatar';
+import AvatarUploader from '../components/AvatarUploader';
+import PasswordForm from '../components/PasswordForm';
+import { ThemeToggle, ThemeSwitch } from '../components/ThemeToggle';
 import { Stars } from '../components/Stars';
 
 /* ---------- helpers ---------- */
@@ -86,11 +91,12 @@ export default function AdminShell() {
     setNotes((p) => p.map((n) => (ids === 'all' || ids.includes(n.id) ? { ...n, readAt: n.readAt || new Date().toISOString() } : n)));
     try { const r = await request('/admin/notifications/read', { method: 'POST', body: JSON.stringify(ids === 'all' ? { all: true } : { ids }) }); setUnread(r.data.unread); } catch { refresh(); }
   };
-  const ctx = useMemo(() => ({ user, notes, unread, live, markRead, refresh, setNotes }), [user, notes, unread, live, refresh]);
+  const ctx = useMemo(() => ({ user, setUser, notes, unread, live, markRead, refresh, setNotes }), [user, notes, unread, live, refresh]);
 
   if (!user) return <div className="page-loading">{error ? <><i className="fa-solid fa-circle-exclamation" /> {error}</> : <><span className="spinner" /> Checking administrator access</>}</div>;
+  if (user.mustChange) return <ForcePassword user={user} onDone={(u) => setUser({ ...user, ...u, mustChange: undefined })} />;
   const admin = user.role === 'ADMIN';
-  const links = [['/admin', 'Dashboard', 'fa-gauge-high', true], ['/admin/orders', 'Orders', 'fa-bag-shopping'], ['/admin/listings', 'Listings', 'fa-paw'], ['/admin/enquiries', 'Enquiries', 'fa-inbox'], ['/admin/analytics', 'Analytics', 'fa-chart-line'], ['/admin/reviews', 'Reviews', 'fa-star'], ...(admin ? [['/admin/users', 'Users', 'fa-users']] : []), ['/admin/logins', 'Login activity', 'fa-shield-halved'], ['/admin/notifications', 'Notifications', 'fa-bell'], ['/admin/settings', 'Settings', 'fa-gear']];
+  const links = [['/admin', 'Dashboard', 'fa-gauge-high', true], ['/admin/orders', 'Orders', 'fa-bag-shopping'], ['/admin/listings', 'Listings', 'fa-paw'], ['/admin/enquiries', 'Enquiries', 'fa-inbox'], ['/admin/analytics', 'Analytics', 'fa-chart-line'], ['/admin/ads', 'Ads', 'fa-rectangle-ad'], ['/admin/reviews', 'Reviews', 'fa-star'], ...(admin ? [['/admin/users', 'Users', 'fa-users']] : []), ['/admin/logins', 'Login activity', 'fa-shield-halved'], ['/admin/notifications', 'Notifications', 'fa-bell'], ['/admin/settings', 'Settings', 'fa-gear']];
   const logout = async () => { await request('/auth/logout', { method: 'POST' }).catch(() => {}); nav('/admin/login'); };
 
   return (
@@ -112,6 +118,7 @@ export default function AdminShell() {
             <button className="icon-btn ad-burger" onClick={() => setMenu(!menu)} aria-label="Menu"><i className="fa-solid fa-bars" /></button>
             <span className={`live-pill${live ? ' on' : ''}`} title={live ? 'Receiving updates in real time' : 'Reconnecting, refreshing every 45 seconds'}><i /> {live ? 'Live' : 'Reconnecting'}</span>
             <div className="ad-top-right">
+              <ThemeToggle />
               <div className="bell-wrap">
                 <button className={`icon-btn bell${unread ? ' ring' : ''}`} onClick={() => setBell(!bell)} aria-label={`Notifications, ${unread} unread`}>
                   <i className="fa-solid fa-bell" />{unread > 0 && <b className="bell-badge">{unread > 99 ? '99+' : unread}</b>}
@@ -130,7 +137,7 @@ export default function AdminShell() {
                   </div>
                 )}
               </div>
-              <div className="ad-user"><span className="avatar">{(user.firstName || user.email)[0].toUpperCase()}</span><span><b>{user.firstName || 'Admin'}</b><small>{user.role}</small></span></div>
+              <div className="ad-user"><Avatar user={user} size={40} /><span><b>{user.firstName || 'Admin'}</b><small>{user.role}</small></span></div>
             </div>
           </header>
           <Routes>
@@ -141,6 +148,7 @@ export default function AdminShell() {
             <Route path="reviews" element={<Reviews />} />
             <Route path="users" element={admin ? <Users /> : <Navigate to="/admin" replace />} />
             <Route path="analytics" element={<Analytics />} />
+            <Route path="ads" element={<AdsPage />} />
             <Route path="logins" element={<Logins />} />
             <Route path="notifications" element={<Notifications />} />
             <Route path="settings" element={<Settings />} />
@@ -481,6 +489,35 @@ function Analytics() {
 }
 
 /* ---------- website, contact and ads settings ---------- */
+function MyAccount() {
+  const { user, setUser } = useAdmin();
+  return (
+    <div className="ad-panel stack-lg">
+      <div className="panel-head"><h2><i className="fa-solid fa-user-gear" /> My account</h2><span className="status status-published">{user.role}</span></div>
+      <p className="muted">Signed in as <b>{user.email}</b>.</p>
+      <AvatarUploader user={user} onChange={(u) => setUser({ ...user, ...u })} />
+      <div><h3 className="h3"><i className="fa-solid fa-circle-half-stroke" /> Appearance</h3><ThemeSwitch /></div>
+      <div><h3 className="h3"><i className="fa-solid fa-lock" /> Change password</h3><PasswordForm /></div>
+    </div>
+  );
+}
+
+// Shown instead of the admin area when someone signs in with a weak or temporary password.
+function ForcePassword({ user, onDone }) {
+  return (
+    <div className="admin-login">
+      <div className="al-card rise">
+        <span className="logo-pill"><img className="brand-logo" src="/logo.png" alt="Pawvilla" /></span>
+        <span className="eyebrow">One quick step</span>
+        <h1>Choose a new password</h1>
+        <p className="muted">You signed in with a temporary or easy-to-guess password. For the safety of your customers and orders, choose a new one before you continue.</p>
+        <PasswordForm submitLabel="Save and continue" onDone={onDone} />
+        <p className="muted small">Signed in as {user.email}</p>
+      </div>
+    </div>
+  );
+}
+
 function SiteSettings() {
   const { user } = useAdmin();
   const { data, error, reload } = useLoad('/admin/settings');
@@ -622,6 +659,7 @@ function Settings() {
           <p className="muted small">Without a verified domain, Resend only delivers to the email address on your Resend account.</p>
         </div>
       </div>
+      <MyAccount />
       <SiteSettings />
       <FacebookAds />
       <div className="ad-panel">

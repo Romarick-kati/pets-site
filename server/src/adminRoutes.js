@@ -3,7 +3,7 @@ import { requireAuth, requireRole } from './middleware.js';
 import { bus, sendEmail, emailSettings, emailConfigured } from './notify.js';
 import { pixelId, capiConfigured, capiTest } from './meta.js';
 import { getSettings, saveSettings, publicView, adminView, validateSettings, merge } from './settings.js';
-import { upload, saveImage, removeFile, ensureMedia } from './uploads.js';
+import { upload, saveImage, removeFile, ensureMedia, placeholderSvg, isPlaceholder } from './uploads.js';
 
 const staff = [requireAuth, requireRole('ADMIN', 'STAFF')];
 const adminOnly = [requireAuth, requireRole('ADMIN')];
@@ -120,7 +120,7 @@ export default function mountAdmin(router) {
     const saved = [];
     try { for (const f of files) saved.push(await saveImage(f)); } catch (e) { await Promise.all(saved.map(removeFile)); return res.status(e.status || 500).json({ error: e.message }); }
     if (saved.length) {
-      const generated = l.media.filter((m) => m.storageKey.includes('/placeholder-'));
+      const generated = l.media.filter((m) => isPlaceholder(m.storageKey));
       if (generated.length) { await prisma.listingMedia.deleteMany({ where: { id: { in: generated.map((m) => m.id) } } }); await Promise.all(generated.map((m) => removeFile(m.storageKey))); }
       const base = l.media.length - generated.length;
       await prisma.listingMedia.createMany({ data: saved.map((k, i) => ({ listingId: l.id, storageKey: k, altText: `${l.title} photo ${base + i + 1}`, sortOrder: base + i })) });
@@ -149,6 +149,28 @@ export default function mountAdmin(router) {
     if (existing) return res.json({ data: existing });
     const clash = await prisma.breedOrType.findUnique({ where: { slug: slugBase } });
     res.status(201).json({ data: await prisma.breedOrType.create({ data: { categoryId, name, slug: clash ? `${slugBase}-${Math.random().toString(36).slice(2, 6)}` : slugBase, description: '' } }) });
+  }));
+
+  // Generated pet image, drawn on demand (no file needed).
+  router.get('/media/placeholder/:file', wrap(async (req, res) => {
+    const id = req.params.file.replace(/\.svg$/, ''); if (!/^[0-9a-f-]{36}$/.test(id)) return res.status(404).end();
+    const l = await prisma.listing.findUnique({ where: { id }, include: { category: true, breedOrType: true } }); if (!l) return res.status(404).end();
+    res.set({ 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Access-Control-Allow-Origin': '*' });
+    res.send(placeholderSvg({ title: l.title, breed: l.breedOrType?.name || l.category?.name, category: l.category?.slug }));
+  }));
+  // Photos and short videos stored in the database (used when no file storage is available). Supports video seeking.
+  router.get('/media/:file', wrap(async (req, res) => {
+    const id = req.params.file.split('.')[0]; if (!/^[0-9a-f-]{36}$/.test(id)) return res.status(404).end();
+    const row = await prisma.mediaFile.findUnique({ where: { id } }); if (!row) return res.status(404).end();
+    const buf = Buffer.from(row.data); const total = buf.length;
+    res.set({ 'Content-Type': row.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Access-Control-Allow-Origin': '*' });
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (m && (m[1] || m[2])) {
+      let start = m[1] ? Number(m[1]) : total - Number(m[2]); let end = m[1] && m[2] ? Number(m[2]) : total - 1; end = Math.min(end, total - 1);
+      if (!(start >= 0 && start <= end)) return res.status(416).set('Content-Range', `bytes */${total}`).end();
+      return res.status(206).set({ 'Content-Range': `bytes ${start}-${end}/${total}`, 'Content-Length': end - start + 1 }).end(buf.subarray(start, end + 1));
+    }
+    res.set('Content-Length', total).end(buf);
   }));
 
   // Public: contact details, social links and the Pixel ID the website should use.

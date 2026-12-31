@@ -57,7 +57,7 @@ try {
 
   // French Bulldog puppies with the supplied photos. SAMPLE DATA: confirm every detail with the breeder.
   const day = 86400000, dateIn = (d) => new Date(Date.now() + d * day).toISOString().slice(0, 10);
-  const seller = { sellerName: 'Tato’s Frenchies', sellerLocation: 'Florida, USA', sellerFacebook: 'https://www.facebook.com/share/19gwkg8UDR/', sellerAbout: 'French Bulldog breeder in Florida. See more puppies and updates on their Facebook page.' };
+  const seller = { sellerName: 'Tato’s Frenchies', sellerLocation: 'Florida, USA', sellerFacebook: 'https://www.facebook.com/share/19gwkg8UDR/', sellerAbout: 'French Bulldog breeder in Florida. See more puppies and updates on their Facebook page.', sellerEmail: (process.env.CONTACT_EMAIL || process.env.ADMIN_NOTIFY_EMAIL || process.env.ADMIN_EMAIL || '').toLowerCase() || undefined };
   const shared = { color: 'Blue merle', size: 'Small', freeDelivery: true, vaccinated: 'Yes', microchipped: 'Yes', includes: ['Vet check', 'Vaccinations', 'Microchip', 'Health records'], delivery: ['Free ground transport', 'Flight companion', 'In-person pickup'] };
   const pups = [
     { slug: 'taco-french-bulldog', title: 'Taco', price: 4300, description: 'Meet Taco, a male blue merle French Bulldog with tan point markings. He has a smooth coat and a calm, curious look. Expected adult weight is 24–28 pounds. Both parents are listed below, and he is microchipped. Ask the breeder for registration papers, health-test results and vet records before you reserve.',
@@ -82,9 +82,13 @@ try {
   for (const [slug, title, excerpt] of posts)
     await prisma.blogPost.upsert({ where: { slug }, update: {}, create: { slug, title, excerpt, body: `${excerpt}\n\nThis is demonstration article text. Replace it from the admin area once your editorial content is ready.\n\nGood information, taken calmly, leads to good decisions. Start with the animal’s needs, then look at the home you can offer.`, status: 'PUBLISHED', publishedAt: new Date() } });
 
+  // Contact email shown on the website (editable later in Admin > Settings). Never overwrites an existing value.
+  const contact = process.env.CONTACT_EMAIL || process.env.ADMIN_NOTIFY_EMAIL || process.env.ADMIN_EMAIL;
+  if (contact && !(await prisma.siteSetting.findUnique({ where: { key: 'site' } }))) await prisma.siteSetting.create({ data: { key: 'site', value: { email: contact.toLowerCase() } } });
   if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
     const passwordHash = await argon2.hash(process.env.ADMIN_PASSWORD, { type: argon2.argon2id });
     await prisma.user.upsert({ where: { email: process.env.ADMIN_EMAIL.toLowerCase() }, update: { passwordHash, role: 'ADMIN', status: 'ACTIVE' }, create: { email: process.env.ADMIN_EMAIL.toLowerCase(), passwordHash, firstName: 'Site', lastName: 'Administrator', role: 'ADMIN' } });
+    if (process.env.ADMIN_EXCLUSIVE === 'true') { const n = await prisma.user.updateMany({ where: { role: 'ADMIN', email: { not: process.env.ADMIN_EMAIL.toLowerCase() } }, data: { role: 'CUSTOMER' } }); if (n.count) console.log(`Moved ${n.count} other admin account(s) back to customer.`); }
   }
   console.log('Seed complete: categories, breeds, listings, FAQs and articles.');
 } finally { await prisma.$disconnect(); }

@@ -13,6 +13,7 @@ import { countries, legalNotice } from '../lib/countries';
 import { useRegion } from '../lib/region';
 import { attribution, pixel } from '../lib/meta';
 import { useSettings } from '../lib/settings';
+import AdSlot from '../components/AdSlot';
 
 export { SimplePage, Match } from './Content';
 
@@ -101,6 +102,7 @@ export function Pets() {
             {active > 0 && <button className="btn btn-outline btn-block" onClick={() => { setParams({}); setPage(1); }}><i className="fa-solid fa-rotate-left" /> Clear filters</button>}
           </aside>
           <div className="results">
+            <AdSlot placement="PETS_TOP" />
             <div className="results-bar"><span>{loading ? 'Searching' : <><b>{meta.total}</b> pet{meta.total === 1 ? '' : 's'} found</>}</span></div>
             {error ? <div className="notice"><i className="fa-solid fa-circle-exclamation" /> {error}</div>
               : loading ? <div className="skeleton-grid two">{[0, 1, 2, 3].map((n) => <div key={n} className="skeleton" />)}</div>
@@ -176,7 +178,7 @@ export function Contact() {
       <section className="section tight"><div className="container contact-grid">
         <div className="contact-info">
           <h2>We usually reply within one working day</h2>
-          <div className="ci-list">{info.map(([ic, k, v]) => { const content = <><span><i className={`fa-solid ${ic}`} /></span><div><small>{k}</small><b>{v}</b></div></>; return k === 'Email' ? <a key={k} className="ci ci-link" href={`mailto:${brand.email}`} aria-label={`Email ${brand.email}`}>{content}</a> : k === 'Call' ? <a key={k} className="ci ci-link" href={`tel:${String(brand.phone).replace(/[^+0-9]/g, '')}`}>{content}</a> : <div key={k} className="ci">{content}</div>; })}
+          <div className="ci-list">{info.map(([ic, k, v]) => { const content = <><span><i className={`fa-solid ${ic}`} /></span><div><small>{k}</small><b>{v}</b></div></>; return k === 'Email' ? <a key={k} className="ci ci-link" data-track="email" href={`mailto:${brand.email}?subject=${encodeURIComponent('Question about a pet')}`} aria-label={`Email ${brand.email}`}>{content}</a> : k === 'Call' ? <a key={k} className="ci ci-link" href={`tel:${String(brand.phone).replace(/[^+0-9]/g, '')}`}>{content}</a> : <div key={k} className="ci">{content}</div>; })}
             <a className="ci ci-link" data-track="whatsapp" href={whatsappLink('Hi Pawvilla, I have a question.')} target="_blank" rel="noopener noreferrer"><span className="wa"><i className="fa-brands fa-whatsapp" /></span><div><small>WhatsApp</small><b>Chat with us now</b></div></a>
             <a className="ci ci-link" data-track="facebook" href={brand.facebook} target="_blank" rel="noopener noreferrer"><span className="fb"><i className="fa-brands fa-facebook-f" /></span><div><small>Facebook</small><b>Message us on Facebook</b></div></a></div>
         </div>
@@ -234,6 +236,7 @@ export function Blog() {
     <>
       <PageHero title="The journal" crumb="Journal" sub="Practical advice on choosing, raising and caring for your pet." image="https://images.unsplash.com/photo-1573865526739-10659fec78a5?auto=format&fit=crop&w=1800&q=70" />
       <section className="section tight"><div className="container">
+        <AdSlot placement="BLOG" />
         {posts.length ? <div className="blog-grid">{posts.map((p, i) => (
           <Link className="blog-card reveal" style={{ '--i': i % 3 }} to={`/blog/${p.slug}`} key={p.id}>
             <div className="bc-img" style={{ backgroundImage: `url(${p.image || blogImg})` }} />
@@ -258,6 +261,7 @@ export function BlogDetail() {
       <article className="section tight"><div className="container narrow article">
         {post.image && <img className="article-img" src={post.image} alt="" />}
         {String(post.body).split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
+        <AdSlot placement="BLOG" />
         <Link to="/blog" className="btn btn-outline"><i className="fa-solid fa-arrow-left" /> Back to the journal</Link>
       </div></article>
     </>

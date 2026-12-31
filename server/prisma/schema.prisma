@@ -53,6 +53,9 @@ enum SupplierStatus {
 }
 
 model User {
+  avatarUrl         String?   @map("avatar_url")
+  marketingOptIn    Boolean   @default(false) @map("marketing_opt_in")
+  deleteRequestedAt DateTime? @map("delete_requested_at")
   loginEvents LoginEvent[]
   orders    Order[]
   reviews   Review[]
@@ -394,4 +397,40 @@ model AnalyticsEvent {
   @@index([createdAt])
   @@index([type, createdAt])
   @@map("analytics_events")
+}
+
+model MediaFile {
+  id        String   @id @default(uuid()) @db.Uuid
+  mime      String   @db.VarChar(40)
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("media_files")
+}
+
+model Ad {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  placement   String    @db.VarChar(24)
+  kind        String    @db.VarChar(8)
+  theme       String    @default("green") @db.VarChar(8)
+  headline    String    @default("")
+  body        String    @default("")
+  buttonLabel String    @default("") @map("button_label")
+  linkUrl     String?   @map("link_url")
+  imageKey    String?   @map("image_key")
+  videoKey    String?   @map("video_key")
+  videoUrl    String?   @map("video_url")
+  status      String    @default("ACTIVE") @db.VarChar(8)
+  weight      Int       @default(1)
+  startsAt    DateTime? @map("starts_at")
+  endsAt      DateTime? @map("ends_at")
+  impressions Int       @default(0)
+  clicks      Int       @default(0)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([placement, status])
+  @@map("ads")
 }

@@ -46,7 +46,7 @@ listings.forEach((l) => { const [country, currency, city, price] = geo[l.title];
 const dayMs = 86400000;
 const dateIn = (d) => new Date(Date.now() + d * dayMs).toISOString().slice(0, 10);
 const FB = 'https://www.facebook.com/share/19gwkg8UDR/';
-const seller = { sellerName: 'Tato’s Frenchies', sellerLocation: 'Florida, USA', sellerFacebook: FB, sellerAbout: 'French Bulldog breeder in Florida. See more puppies and updates on their Facebook page.' };
+const seller = { sellerName: 'Tato’s Frenchies', sellerLocation: 'Florida, USA', sellerFacebook: FB, sellerAbout: 'French Bulldog breeder in Florida. See more puppies and updates on their Facebook page.', sellerEmail: 'tatosfrenchiesfloridabestfrenc@gmail.com' };
 const frenchie = breeds.find((b) => b.slug === 'french-bulldog');
 const pup = (i, o) => ({ id: `l${i}`, isDemo: true, currency: 'USD', country: 'US', locationPublic: 'Florida', category: categories[0], breedOrType: frenchie, createdAt: new Date(Date.now() - i * 3600000).toISOString(), ...o });
 listings.splice(listings.findIndex((l) => l.title === 'Coco'), 1);

@@ -4,7 +4,7 @@ let PIXEL_ID = import.meta.env.VITE_META_PIXEL_ID || '';
 export const adsOn = () => Boolean(PIXEL_ID);
 export const getPixelId = () => PIXEL_ID;
 // Called when the admin saves a Pixel ID (or the site settings load).
-export function setPixelId(id) { const v = String(id || ''); if (v === PIXEL_ID) return; PIXEL_ID = v; if (v) initPixel(); }
+export function setPixelId(id) { const v = String(id || ''); if (v === PIXEL_ID) return; PIXEL_ID = v; if (v && !ready) { initPixel(); if (ready) pixel('PageView'); } }
 
 const KEY = 'kp-consent'; // 'all' | 'essential' | ''
 export const getConsent = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };

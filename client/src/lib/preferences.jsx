@@ -45,7 +45,7 @@ export function PreferencesProvider({ children }) {
     applyGoogleLanguage(language);
   }, [language]);
 
-  const themeValue = useMemo(() => ({ theme, toggleTheme: () => setTheme(v => v === 'light' ? 'dark' : 'light') }), [theme]);
+  const themeValue = useMemo(() => ({ theme, dark: theme === 'dark', setTheme, toggleTheme: () => setTheme(v => v === 'light' ? 'dark' : 'light') }), [theme]);
   const languageValue = useMemo(() => ({ language, setLanguage: setLanguageState }), [language]);
   return <ThemeContext.Provider value={themeValue}><LanguageContext.Provider value={languageValue}>{children}<div id="google_translate_element" className="google-translate-hidden" aria-hidden="true" /></LanguageContext.Provider></ThemeContext.Provider>;
 }

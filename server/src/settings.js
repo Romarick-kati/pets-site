@@ -19,7 +19,7 @@ export async function saveSettings(next) {
 }
 
 const envPixel = () => process.env.META_PIXEL_ID || process.env.VITE_META_PIXEL_ID || '';
-export const publicView = (s) => ({ whatsapp: s.whatsapp || '', phone: s.phone || '', email: s.email || '', facebook: s.facebook || '', instagram: s.instagram || '', youtube: s.youtube || '', x: s.x || '', metaPixelId: s.metaPixelId || envPixel() });
+export const publicView = (s) => ({ whatsapp: s.whatsapp || '', phone: s.phone || '', email: s.email || process.env.CONTACT_EMAIL || '', facebook: s.facebook || '', instagram: s.instagram || '', youtube: s.youtube || '', x: s.x || '', metaPixelId: s.metaPixelId || envPixel() });
 export const adminView = (s) => ({ ...publicView(s), capiTokenSet: Boolean(s.capiToken || process.env.META_CAPI_TOKEN), testCode: s.testCode || '' });
 export async function pixelId() { return (await getSettings()).metaPixelId || envPixel(); }
 export async function capiToken() { return (await getSettings()).capiToken || process.env.META_CAPI_TOKEN || ''; }

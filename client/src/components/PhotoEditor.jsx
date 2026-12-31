@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const ASPECTS = [['Card 4:3', 4 / 3], ['Square', 1], ['Portrait', 3 / 4], ['Wide 16:9', 16 / 9], ['Original', 0]];
+const ASPECTS = [['Card 4:3', 4 / 3], ['Square', 1], ['Portrait', 3 / 4], ['Wide 16:9', 16 / 9], ['Banner 4:1', 4], ['Original', 0]];
 const rad = (d) => (d * Math.PI) / 180;
 
 // Crop, zoom, rotate and straighten a photo, then export it as a compressed JPEG file.
-export default function PhotoEditor({ src, name = 'photo', file, step = '', onApply, onSkip, onCancel }) {
+export default function PhotoEditor({ src, name = 'photo', file, step = '', inline = false, lockAspect = null, startAspect = null, outSize = 1600, applyLabel = 'Use this photo', skipLabel = 'Use without editing', title = 'Edit photo', onApply, onSkip, onCancel }) {
   const [img, setImg] = useState(null);
   const [error, setError] = useState('');
-  const [ai, setAi] = useState(0);
+  const [ai, setAi] = useState(lockAspect ?? startAspect ?? 0);
+  const root = useRef(null);
   const [quarter, setQuarter] = useState(0);
   const [fine, setFine] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [off, setOff] = useState({ x: 0, y: 0 });
   const canvas = useRef(null);
   const drag = useRef(null);
+  useEffect(() => { if (inline) root.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [inline]);
 
   useEffect(() => {
     const im = new Image();
@@ -67,12 +69,12 @@ export default function PhotoEditor({ src, name = 'photo', file, step = '', onAp
   };
   const up = () => { drag.current = null; };
   const wheel = (e) => { e.preventDefault(); setZoom((z) => Math.min(4, Math.max(1, +(z - e.deltaY * 0.002).toFixed(2)))); };
-  const reset = () => { setQuarter(0); setFine(0); setZoom(1); setOff({ x: 0, y: 0 }); setAi(0); };
+  const reset = () => { setQuarter(0); setFine(0); setZoom(1); setOff({ x: 0, y: 0 }); setAi(lockAspect ?? 0); };
 
   function exportFile(keepOriginalFraming = false) {
     return new Promise((resolve) => {
-      const long = 1600; const w = keepOriginalFraming ? iw : W, h = keepOriginalFraming ? ih : H;
-      const f = Math.min(1, long / Math.max(iw, ih)) * (keepOriginalFraming ? 1 : 1);
+      const long = outSize; const w = keepOriginalFraming ? iw : W, h = keepOriginalFraming ? ih : H;
+      const f = Math.min(1, long / Math.max(iw, ih));
       const k = keepOriginalFraming ? f : long / Math.max(W, H);
       const cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
       const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
@@ -88,9 +90,9 @@ export default function PhotoEditor({ src, name = 'photo', file, step = '', onAp
   };
 
   return (
-    <div className="pe-back" role="dialog" aria-modal="true" aria-label="Edit photo">
-      <div className="pe">
-        <div className="pe-head"><h3>Edit photo {step && <small>{step}</small>}</h3><button type="button" className="icon-btn" onClick={onCancel} aria-label="Discard this photo"><i className="fa-solid fa-xmark" /></button></div>
+    <div className={inline ? 'pe-wrap' : 'pe-back'} {...(inline ? {} : { role: 'dialog', 'aria-modal': 'true', 'aria-label': title })}>
+      <div className={`pe${inline ? ' pe-inline' : ''}`} ref={root}>
+        <div className="pe-head"><h3>{title} {step && <small>{step}</small>}</h3><button type="button" className="icon-btn" onClick={onCancel} aria-label="Discard this photo"><i className="fa-solid fa-xmark" /></button></div>
         {error ? <p className="form-error">{error}</p> : (
           <>
             <div className="pe-stage" style={{ width: W, height: H }} onWheel={wheel}>
@@ -98,7 +100,7 @@ export default function PhotoEditor({ src, name = 'photo', file, step = '', onAp
               {!img && <span className="spinner" />}
             </div>
             <p className="pe-hint"><i className="fa-solid fa-hand" /> Drag the photo to move it. Use the sliders to zoom and straighten.</p>
-            <div className="pe-row pe-aspects">{ASPECTS.map(([t], i) => <button type="button" key={t} className={`chip${ai === i ? ' on' : ''}`} onClick={() => setAi(i)}>{t}</button>)}</div>
+            {lockAspect === null && <div className="pe-row pe-aspects">{ASPECTS.map(([t], i) => <button type="button" key={t} className={`chip${ai === i ? ' on' : ''}`} onClick={() => setAi(i)}>{t}</button>)}</div>}
             <div className="pe-row"><label><i className="fa-solid fa-magnifying-glass-minus" /><input type="range" min="1" max="4" step="0.01" value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom" /><i className="fa-solid fa-magnifying-glass-plus" /></label><b>{Math.round(zoom * 100)}%</b></div>
             <div className="pe-row"><label><i className="fa-solid fa-ruler" /><input type="range" min="-15" max="15" step="0.5" value={fine} onChange={(e) => setFine(Number(e.target.value))} aria-label="Straighten" /><span className="pe-lab">Straighten</span></label><b>{fine}°</b></div>
             <div className="pe-row pe-tools">
@@ -110,8 +112,8 @@ export default function PhotoEditor({ src, name = 'photo', file, step = '', onAp
         )}
         <div className="pe-foot">
           <button type="button" className="btn btn-outline" onClick={onCancel}>Discard</button>
-          {!error && <button type="button" className="btn btn-outline" onClick={skip} disabled={!img}>Use without editing</button>}
-          {!error && <button type="button" className="btn btn-primary" onClick={apply} disabled={!img}><i className="fa-solid fa-check" /> Use this photo</button>}
+          {!error && skipLabel && <button type="button" className="btn btn-outline" onClick={skip} disabled={!img}>{skipLabel}</button>}
+          {!error && <button type="button" className="btn btn-primary" onClick={apply} disabled={!img}><i className="fa-solid fa-check" /> {applyLabel}</button>}
         </div>
       </div>
     </div>

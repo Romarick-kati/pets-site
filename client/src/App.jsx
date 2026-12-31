@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import Home from './pages/Home';
 import { Pets, PetDetail, Breeds, Contact, SimplePage, Match, FAQ, Blog, BlogDetail } from './pages/Pages';
-import { Auth, AccountShell, Account, Saved, Enquiries, Orders, Profile } from './pages/Account';
+import { Auth, AccountShell, Account, Saved, Enquiries, Orders, Profile, Settings } from './pages/Account';
 import AdminShell, { AdminLogin } from './pages/Admin';
 import Checkout from './pages/Checkout';
 import NotFound from './pages/NotFound';
@@ -44,6 +44,7 @@ export default function App() {
               <Route path="orders" element={<Orders />} />
               <Route path="enquiries" element={<Enquiries />} />
               <Route path="profile" element={<Profile />} />
+              <Route path="settings" element={<Settings />} />
             </Route>
           </Route>
           <Route path="/admin/login" element={<AdminLogin />} />

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import ListingCard, { fallbackImg } from '../components/ListingCard';
 import Reviews from '../components/Reviews';
+import AdSlot from '../components/AdSlot';
 import { Stars } from '../components/Stars';
 import { mediaUrl, money, request } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -78,6 +79,8 @@ export default function PetPage() {
   const facts = [['fa-venus-mars', 'Gender', a.gender], ['fa-palette', 'Colour', a.color], ['fa-ruler-vertical', 'Size', a.size], ['fa-syringe', 'Vaccinated', a.vaccinated], ['fa-microchip', 'Microchipped', a.microchipped], ['fa-location-dot', 'Location', [item.locationPublic, country?.name].filter(Boolean).join(', ')]].filter((x) => x[2]);
   const tagLine = [a.gender, a.color, item.breedOrType?.name].filter(Boolean);
   const first = item.title.split(' ')[0];
+  const sellerMail = a.sellerEmail || brand.email;
+  const mailHref = `mailto:${sellerMail}?subject=${encodeURIComponent(`Enquiry about ${item.title}`)}&body=${encodeURIComponent(`Hi, I'm interested in ${item.title}.\n${typeof window !== 'undefined' ? window.location.href : ''}\n\nMy name is `)}`;
   const inc = a.includes || [];
   const essentials = [
     inc.includes('Microchip') && ['fa-paw', 'Microchip enrolment', `Ask for ${first}’s microchip number so you can link it to your contact details and be reunited if you are ever separated.`],
@@ -107,6 +110,7 @@ export default function PetPage() {
             <p className={`prose clamp${more ? ' open' : ''}`}>{item.description}</p>
             {long && <button className="link-btn" onClick={() => setMore(!more)}>{more ? 'Show less' : 'Show more'}</button>}
 
+            <AdSlot placement="PET_DETAIL" />
             {chips.length > 0 && <div className="chips-3">{chips.map(([k, v]) => <div key={k}><b>{v}</b><small>{k}</small></div>)}</div>}
             <div className="info-grid">{facts.map(([ic, k, v]) => <div className="info-item" key={k}><span><i className={`fa-solid ${ic}`} /></span><div><small>{k}</small><b>{v}</b></div></div>)}</div>
 
@@ -130,6 +134,7 @@ export default function PetPage() {
                 <div className="row-actions left">
                   {a.sellerFacebook && <a className="btn btn-fb btn-sm" data-track="facebook" href={a.sellerFacebook} target="_blank" rel="noopener noreferrer"><i className="fa-brands fa-facebook" /> Visit on Facebook</a>}
                   <a className="btn btn-outline btn-sm" href="#enquiry"><i className="fa-regular fa-comment-dots" /> Ask about {first}</a>
+                  <a className="btn btn-outline btn-sm" data-track="email" href={mailHref}><i className="fa-regular fa-envelope" /> Email {a.sellerName ? 'the breeder' : 'us'}</a>
                 </div></div>}
             </div>
 
@@ -187,6 +192,7 @@ export default function PetPage() {
               </form>
             )}
             <a className="btn btn-wa btn-block" data-track="whatsapp_pet" href={whatsappLink(`Hi, I'm interested in ${item.title}: ${typeof window !== 'undefined' ? window.location.href : ''}`, a.sellerWhatsapp)} target="_blank" rel="noopener noreferrer"><i className="fa-brands fa-whatsapp" /> Chat on WhatsApp</a>
+            <a className="btn btn-outline btn-block mail-btn" data-track="email" href={mailHref}><i className="fa-regular fa-envelope" /> Email {sellerMail}</a>
             <ul className="assure"><li><i className="fa-solid fa-lock" /> Your details are kept private</li><li><i className="fa-solid fa-ban" /> No obligation to buy</li></ul>
           </aside>
         </div>

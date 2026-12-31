@@ -37,11 +37,12 @@ export default function ListingForm({ initial, onClose, onSaved }) {
     gender: a0.gender || '', color: a0.color || '', age: a0.age || '', born: a0.born || '', adultWeight: a0.adultWeight || '', size: a0.size || '', vaccinated: a0.vaccinated || 'Yes', microchipped: a0.microchipped || 'Yes',
     country: initial?.country || 'GB', price: initial?.price ? String(Number(initial.price)) : '', deposit: a0.deposit ? String(a0.deposit) : '', locationPublic: initial?.locationPublic || '', goHome: a0.goHome || '', freeDelivery: Boolean(a0.freeDelivery),
     includes: a0.includes || [], delivery: a0.delivery || [],
-    sellerName: a0.sellerName || '', sellerLocation: a0.sellerLocation || '', sellerFacebook: a0.sellerFacebook || '', sellerWhatsapp: a0.sellerWhatsapp || '', sellerAbout: a0.sellerAbout || '',
+    sellerName: a0.sellerName || '', sellerLocation: a0.sellerLocation || '', sellerFacebook: a0.sellerFacebook || '', sellerEmail: a0.sellerEmail || '', sellerWhatsapp: a0.sellerWhatsapp || '', sellerAbout: a0.sellerAbout || '',
     parents: a0.parents?.length ? a0.parents : [], description: initial?.description || '',
   });
   // One ordered list for everything: photos already saved + new ones. The order here is the order customers see.
-  const real = (initial?.media || []).filter((m) => !m.storageKey.includes('/placeholder-'));
+  const isGenerated = (k = '') => k.includes('/placeholder-') || k.includes('/media/placeholder/');
+  const real = (initial?.media || []).filter((m) => !isGenerated(m.storageKey));
   const [photos, setPhotos] = useState(real.map((m) => ({ key: m.id, kind: 'existing', id: m.id, url: mediaUrl(m.storageKey) })));
   const [removed, setRemoved] = useState([]);   // saved photos to delete when you press save
   const [queue, setQueue] = useState([]);       // chosen files waiting to be edited
@@ -111,9 +112,9 @@ export default function ListingForm({ initial, onClose, onSaved }) {
       }
       let age = f.age;
       if (!age && f.born) { const w = Math.max(1, Math.round((Date.now() - new Date(f.born)) / 604800000)); age = `${w} week${w === 1 ? '' : 's'}`; }
-      const managed = ['age', 'gender', 'color', 'size', 'born', 'adultWeight', 'goHome', 'freeDelivery', 'deposit', 'vaccinated', 'microchipped', 'includes', 'delivery', 'sellerName', 'sellerLocation', 'sellerFacebook', 'sellerWhatsapp', 'sellerAbout', 'parents'];
+      const managed = ['age', 'gender', 'color', 'size', 'born', 'adultWeight', 'goHome', 'freeDelivery', 'deposit', 'vaccinated', 'microchipped', 'includes', 'delivery', 'sellerName', 'sellerLocation', 'sellerFacebook', 'sellerEmail', 'sellerWhatsapp', 'sellerAbout', 'parents'];
       const kept = Object.fromEntries(Object.entries(a0).filter(([k]) => !managed.includes(k)));
-      const attrs = { ...kept, age, gender: f.gender, color: f.color, size: f.size, born: f.born, adultWeight: f.adultWeight, goHome: f.goHome, freeDelivery: f.freeDelivery || undefined, deposit: f.deposit, vaccinated: f.vaccinated, microchipped: f.microchipped, includes: f.includes, delivery: f.delivery, sellerName: f.sellerName, sellerLocation: f.sellerLocation, sellerFacebook: f.sellerFacebook.trim(), sellerWhatsapp: f.sellerWhatsapp.replace(/\D/g, ''), sellerAbout: f.sellerAbout, parents: f.parents };
+      const attrs = { ...kept, age, gender: f.gender, color: f.color, size: f.size, born: f.born, adultWeight: f.adultWeight, goHome: f.goHome, freeDelivery: f.freeDelivery || undefined, deposit: f.deposit, vaccinated: f.vaccinated, microchipped: f.microchipped, includes: f.includes, delivery: f.delivery, sellerName: f.sellerName, sellerLocation: f.sellerLocation, sellerFacebook: f.sellerFacebook.trim(), sellerEmail: f.sellerEmail.trim(), sellerWhatsapp: f.sellerWhatsapp.replace(/\D/g, ''), sellerAbout: f.sellerAbout, parents: f.parents };
       Object.keys(attrs).forEach((k) => { if (attrs[k] === '' || attrs[k] === undefined || (Array.isArray(attrs[k]) && !attrs[k].length)) delete attrs[k]; });
       const body = { title: f.title.trim(), description: f.description.trim(), categoryId: f.categoryId, breedOrTypeId, status: f.status, price: f.price ? Number(f.price) : null, currency, country: f.country, locationPublic: f.locationPublic || null, attributes: attrs };
       let row;
@@ -145,6 +146,10 @@ export default function ListingForm({ initial, onClose, onSaved }) {
       {cats.offline && <p className="notice soft"><i className="fa-solid fa-triangle-exclamation" /> The database has no pet types yet. Run <code>npm run db:seed --workspace server</code> first.</p>}
 
       <section className="lf-sec"><h3><span>1</span> Photos</h3>
+        {(queue[0] || editing) && (() => {
+        const cur = editing ? photos[editing.index] : null;
+        return <PhotoEditor inline title="Adjust your photo" applyLabel={!editing && queue.length > 1 ? 'Save photo and continue' : 'Save photo'} skipLabel="Keep as it is" key={editing ? `e${editing.index}` : queue[0].src} src={cur ? (cur.src || cur.url) : queue[0].src} file={cur ? cur.original : queue[0].file} name={cur ? 'photo' : queue[0].file.name} step={!editing && queue.length > 1 ? `(${queue.length} left)` : ''} onApply={finishEdit} onSkip={finishEdit} onCancel={discardEdit} />;
+      })()}
         <div className="photo-actions">
           <button type="button" className="btn btn-outline" onClick={() => gallery.current?.click()}><i className="fa-solid fa-images" /> Choose from gallery</button>
           <button type="button" className="btn btn-outline" onClick={pickCamera}><i className="fa-solid fa-camera" /> Take a photo</button>
@@ -208,6 +213,7 @@ export default function ListingForm({ initial, onClose, onSaved }) {
           <label className="field">Seller or breeder name<input value={f.sellerName} onChange={set('sellerName')} placeholder="e.g. Tato’s Frenchies" /></label>
           <label className="field">Seller location<input value={f.sellerLocation} onChange={set('sellerLocation')} placeholder="e.g. Florida, USA" /></label>
           <label className="field wide">Facebook page link<input value={f.sellerFacebook} onChange={set('sellerFacebook')} placeholder="https://www.facebook.com/yourpage" /><small className="muted">Open the page in your browser and copy the address from the address bar. Tracking bits like “?mibextid=…” are removed automatically.</small></label>
+          <label className="field">Seller email <em>(customers can click to email)</em><input type="email" value={f.sellerEmail} onChange={set('sellerEmail')} placeholder="seller@example.com" /></label>
           <label className="field">WhatsApp number <em>(optional)</em><input value={f.sellerWhatsapp} onChange={set('sellerWhatsapp')} placeholder="447700900123" inputMode="numeric" /><small className="muted">Country code first, digits only.</small></label>
           <label className="field">About the seller<input value={f.sellerAbout} onChange={set('sellerAbout')} placeholder="One or two sentences" /></label>
         </div>
@@ -233,10 +239,6 @@ export default function ListingForm({ initial, onClose, onSaved }) {
 
       {err && <p className="form-error" role="alert"><i className="fa-solid fa-circle-exclamation" /> {err}</p>}
       <div className="lf-actions"><button className="btn btn-primary btn-lg" disabled={busy}>{busy ? <><span className="spinner sm" /> Saving</> : <><i className="fa-solid fa-floppy-disk" /> {f.status === 'PUBLISHED' ? (edit ? 'Save and publish' : 'Save and publish') : 'Save as draft'}</>}</button><button type="button" className="btn btn-outline btn-lg" onClick={onClose}>Cancel</button></div>
-      {(queue[0] || editing) && (() => {
-        const cur = editing ? photos[editing.index] : null;
-        return <PhotoEditor key={editing ? `e${editing.index}` : queue[0].src} src={cur ? (cur.src || cur.url) : queue[0].src} file={cur ? cur.original : queue[0].file} name={cur ? 'photo' : queue[0].file.name} step={!editing && queue.length > 1 ? `(${queue.length} left)` : ''} onApply={finishEdit} onSkip={finishEdit} onCancel={discardEdit} />;
-      })()}
       {cam && <CameraCapture onClose={() => setCam(false)} onCapture={(file) => { setCam(false); setQueue((q) => [...q, { file, src: URL.createObjectURL(file) }]); }} />}
     </form>
   );

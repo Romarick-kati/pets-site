@@ -8,6 +8,8 @@ import { useRegion } from '../lib/region';
 import { trackClick, trackPageview } from '../lib/analytics';
 import { adsOn, attribution, getConsent, pixel, setConsent } from '../lib/meta';
 import { useSettings } from '../lib/settings';
+import Avatar from './Avatar';
+import AdSlot from './AdSlot';
 import { useTheme, useLanguage } from '../lib/preferences';
 
 const nav = [
@@ -180,7 +182,8 @@ export function Layout() {
             <Link className="icon-btn" to="/account/saved" aria-label="Saved pets"><i className="fa-regular fa-heart" /></Link>
             {user ? (
               <>
-                <Link className="btn btn-outline btn-sm" to="/account"><i className="fa-regular fa-user" /> {user.firstName || 'Account'}</Link>
+                {['ADMIN', 'STAFF'].includes(user.role) && <Link className="btn btn-accent btn-sm" to="/admin"><i className="fa-solid fa-gauge-high" /> Dashboard</Link>}
+                <Link className="btn btn-outline btn-sm acct-btn" to="/account"><Avatar user={user} size={26} /> {user.firstName || 'Account'}</Link>
                 <button className="icon-btn" aria-label="Sign out" onClick={async () => { await logout(); go('/'); }}><i className="fa-solid fa-arrow-right-from-bracket" /></button>
               </>
             ) : (
@@ -206,7 +209,7 @@ export function Layout() {
             : <><Link className="btn btn-primary btn-block" to="/register">Create account</Link><Link className="btn btn-outline btn-block" to="/login">Sign in</Link></>}
         </div>
       </div>
-      <main><Outlet /></main>
+      <main><Outlet />{!/^\/(checkout|login|register|forgot-password|account)/.test(pathname) && <div className="container"><AdSlot key={pathname} placement="SITE_BOTTOM" /></div>}</main>
       <Footer />
       <ToTop />
       <WhatsAppFab />
@@ -234,13 +237,13 @@ export function Footer() {
           <h4>Get in touch</h4>
           <p><i className="fa-solid fa-location-dot" /> {brand.address}</p>
           <p><i className="fa-solid fa-phone" /> {brand.phone}</p>
-          <p><i className="fa-regular fa-envelope" /> {brand.email}</p>
+          <p><i className="fa-regular fa-envelope" /> <a className="mail-link" href={`mailto:${brand.email}`} data-track="email">{brand.email}</a></p>
           <p><i className="fa-regular fa-clock" /> {brand.hours}</p>
         </div>
       </div>
       <div className="container footer-bottom">
         <span>© {new Date().getFullYear()} {brand.name}. All rights reserved.{adsOn() && <> · <button className="link-foot" onClick={() => window.dispatchEvent(new Event('open-consent'))}>Cookie settings</button></>}</span>
-        <span className="pay-icons" aria-label="Accepted payments"><i className="fa-brands fa-cc-visa" /><i className="fa-brands fa-cc-mastercard" /><i className="fa-brands fa-cc-amex" /><i className="fa-brands fa-apple-pay" /><i className="fa-brands fa-google-pay" /><i className="fa-brands fa-bitcoin" /></span>
+        <span className="pay-icons" role="img" aria-label="Accepted payments: Visa, Mastercard, American Express, Apple Pay, Google Pay and Bitcoin"><i className="fa-brands fa-cc-visa" /><i className="fa-brands fa-cc-mastercard" /><i className="fa-brands fa-cc-amex" /><i className="fa-brands fa-apple-pay" /><i className="fa-brands fa-google-pay" /><i className="fa-brands fa-bitcoin" /></span>
       </div>
     </footer>
   );

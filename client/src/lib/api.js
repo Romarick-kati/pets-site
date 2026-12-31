@@ -39,7 +39,7 @@ export const money = (value, currency = 'GBP', digits = 0) =>
 
 // Photos uploaded by admins live on the API server (/uploads/...); bundled photos live on this site (/pets/...).
 const API_ORIGIN = API.replace(/\/api\/v1\/?$/, '');
-export const mediaUrl = (key) => (key && key.startsWith('/uploads/') ? `${API_ORIGIN}${key}` : key);
+export const mediaUrl = (key) => (key && (key.startsWith('/uploads/') || key.startsWith('/api/')) ? `${API_ORIGIN}${key}` : key);
 
 // multipart upload (the browser sets the boundary, so no JSON content type)
 export async function upload(path, formData) {

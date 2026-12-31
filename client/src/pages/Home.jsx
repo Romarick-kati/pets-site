@@ -7,7 +7,7 @@ import { brand } from '../lib/brand';
 import { request } from '../lib/api';
 import { categories as demoCats, sampleReviews } from '../lib/demoData';
 import { Stars } from '../components/Stars';
-import AdSenseSlot from '../components/AdSenseSlot';
+import AdSlot from '../components/AdSlot';
 
 const icons = { dogs: 'fa-dog', cats: 'fa-cat', 'small-pets': 'fa-otter', birds: 'fa-dove' };
 const steps = [
@@ -80,7 +80,7 @@ export default function Home() {
         </div>
       </section>
 
-      <AdSenseSlot />
+      <div className="container"><AdSlot placement="HOME_TOP" /></div>
 
       <section className="section">
         <div className="container">
@@ -126,6 +126,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <div className="container"><AdSlot placement="HOME_MID" /></div>
 
       <section className="section">
         <div className="container">
