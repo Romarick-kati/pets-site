@@ -1,5 +1,5 @@
 [build]
-  command = "npm install --no-audit --no-fund && npm install --prefix netlify/functions --no-audit --no-fund && npm --prefix netlify/functions exec -- prisma@6.19.3 generate --schema=server/prisma/schema.prisma && npm prune --prefix netlify/functions --omit=dev && npm run build --workspace client"
+  command = "npm install --no-audit --no-fund && npm install --prefix netlify/functions --omit=dev --no-audit --no-fund && npx prisma@6.19.3 generate --schema=server/prisma/schema.prisma && npm run build --workspace client"
   publish = "client/dist"
   functions = "netlify/functions"
 
@@ -9,9 +9,9 @@
 
 [functions]
   node_bundler = "esbuild"
-  external_node_modules = ["argon2", "@prisma/client"]
+  external_node_modules = ["argon2"]
   included_files = [
-    "netlify/functions/node_modules/.prisma/client/**",
+    "netlify/functions/generated/prisma/*.node",
     "server/prisma/schema.prisma"
   ]
 
