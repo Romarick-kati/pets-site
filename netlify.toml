@@ -1,5 +1,5 @@
 [build]
-  command = "npm install --no-package-lock --no-audit --no-fund && npm run build --workspace client"
+  command = "npm install --no-audit --no-fund && npm run build --workspace client"
   publish = "client/dist"
   functions = "netlify/functions"
 
